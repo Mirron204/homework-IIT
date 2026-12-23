@@ -1,0 +1,198 @@
+import re
+
+DATASET = {
+
+    "1. Email адреса": [
+        "ivan.ivanovich@gmail.com",
+        "anna_smm99@mail.ru",
+        "support@yandex.ru",
+        "first.last@mail.ru",
+        "ADMIN@mtuci.com",
+        "alex-k@yandex.by",
+        "saler_of_store@shop.msc",
+        "no.reply@service.com",
+        "dikidi_1212@corp.net",
+        "mirron123@gmail.com",
+    ],
+
+    "2. Названия сайтов": [
+        "example.com",
+        "www.ya.ru",
+        "habr.com",
+        "ria.news.ru",
+        "music.yandex.ru",
+        "study-techtraining.mipt.ru",
+        "hh.ru",
+        "tickets.zilartmuseum.ru",
+        "kinopoisk.ru",
+        "travel.yandex.ru",
+    ],
+
+    "3. RGB цвета (HEX)": [
+        "#FF0000",
+        "#00ff00",
+        "#0000FF",
+        "#FFF",
+        "#abc",
+        "#1A2B3C",
+        "#f0a8c3",
+        "#123456",
+        "#999",
+        "#E5E7EB",
+    ],
+
+    "4. Даты и время": [
+        "20.11.2026",
+        "10/05/2025",
+        "2005-03-04",
+        "09.11.2020 15:35",
+        "2000-07-20T02:67:10",
+        "12-04-2007 13:22:00",
+        "31.12.2021 23:59",
+        "2024/03/08",
+        "01.09.2014 10:20:45",
+        "2026-01-01 00:00",
+    ],
+
+    "5. Цены в рублях": [
+        "739 руб.",
+        "5252 руб",
+        "991 ₽",
+        "12 567 ₽",
+        "1 200 000 руб.",
+        "499.99 RUB",
+        "199,49 руб.",
+        "752RUB",
+        "3 499.00 ₽",
+        "123 рублей",
+    ],
+
+    "6. Часть HTML страницы": [
+        '<div class="container">Контейнер страницы</div>',
+        '<h2>Легенда японского автопрома</h2>',
+        '<figure><img src="img/gtr2.jpg" alt="Nissan GT-R R34 вид сбоку" width="400"></figure>',
+        '<audio><source src="audio/rb26.mp3" type="audio/mpeg"></audio>',
+        '<h3>Краткие факты</h3>',
+        '<p><strong>Годы выпуска:</strong> 1999–2002</p>',
+        '<p><strong>Кузов:</strong> Купе</p>',
+        '<p><strong>Привод:</strong> Полный (AWD)</p>',
+        '<title>Nissan GT-R R34 — Главная</title>',
+        '<head><link rel="stylesheet" href="css/style.css"></head>',
+    ],
+
+    "7. IP адреса IPv4": [
+        "192.168.1.1",
+        "10.0.0.1",
+        "127.0.0.1",
+        "8.8.8.8",
+        "172.16.254.1",
+        "255.255.255.0",
+        "192.168.0.105",
+        "93.184.216.34",
+        "10.20.30.40",
+        "203.0.113.42",
+    ],
+
+    "8. Ссылки URL": [
+        "https://studfile.net/preview/7835259/page:3/",
+        "https://academy.manus.im/",
+        "https://lk.mtuci.ru/",
+        "https://pk.madi.ru/4608-spiski-abiturientov-postupayuschih-na-programmy-bakalavriata.html",
+        "https://pk.madi.ru/concurs/",
+        "https://abitur.mtuci.ru/ranked_lists/",
+        "www.example.com/catalog",
+        "https://priem.mirea.ru/accepted-entrants-list",
+        "http://192.168.1.1/admin",
+        "https://d2lang.com/tour/containers/",
+    ],
+
+    "9. Московские городские номера": [
+        "+7 (495) 123-45-67",
+        "8 (499) 765-43-21",
+        "+7-495-121-23-43",
+        "84955252567",
+        "+74997655267",
+        "(495) 555-35-35",
+        "499-888-02-00",
+        "8 (498) 234-56-77",
+        "+7 495 371 52 76",
+        "495 666 76 86",
+    ],
+}
+
+ADDITIONAL_DATASET = [
+
+    # Проверка ленивого поиска внутри HTML-тегов
+    "<p>Коробки передач: 4-ступенчатый автомат или 6-ступенчатая механика (GETRAG).</p><p>Расход топлива (смешанный цикл): около 12–13 л/100 км.</p>",
+
+    "<div><span>Звук работы сдвоенного турбонаддува RB26Вложенный текст</span> и звуковой файл</div>",
+
+    # Проверка определения протокола URL
+    "ftp://files.example.com/pub/data.tar.gz",
+
+    "mail.info@example.com",
+]
+
+
+PATTERNS = {
+
+    "1. Email адреса":
+        r"[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+    "2. Названия сайтов":
+        r"(?<![/@\w.-])(?:www\.)?[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9./_-])",
+    "3. RGB цвета (HEX)":
+        r"#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b",
+    "4. Даты и время":
+        r"\b(?:\d{2}[./-]\d{2}[./-]\d{4}|\d{4}[-/]\d{2}[-/]\d{2})(?:[T \t]+\d{2}:\d{2}(?::\d{2})?)?\b",
+    "5. Цены в рублях":
+        r"\b\d+(?:[ \t\u00A0]\d{3})*(?:[.,]\d{1,2})?[ \t\u00A0]*(?:₽(?!\w)|руб\.?(?!\w)|RUB\b)",
+    "6. Часть HTML страницы":
+        r"<([A-Za-z][A-Za-z0-9]*)\b[^>]*>[\s\S]*?</\1>",
+    "7. IP адреса IPv4":
+        r"\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b",
+    "8. Ссылки URL":
+        r'''https?://[^\s<>"']+|www\.[^\s<>"']+''',
+    "9. Московские городские номера":
+        r"(?:\+7|8)?[\s\-\(]*(?:495|499|498)[\s\-\)]*\d{3}[\s\-]?\d{2}[\s\-]?\d{2}\b",
+}
+
+for name, examples in DATASET.items():
+
+    regex = re.compile(PATTERNS[name])
+
+    total = sum(
+        len(list(regex.finditer(text)))
+        for text in examples
+    )
+
+    print(f"{name}: {total} совпадений")
+
+lazy_pattern = re.compile(
+    r"<([A-Za-z][A-Za-z0-9]*)\b[^>]*>(.*?)</\1>",
+    re.DOTALL
+)
+
+lazy_total = sum(
+    len(list(lazy_pattern.finditer(text)))
+    for text in ADDITIONAL_DATASET[:2]
+)
+
+print(f"Доп. 1: {lazy_total} совпадений")
+
+protocol_pattern = re.compile(
+    r"^([a-zA-Z][a-zA-Z0-9+.-]*)://"
+)
+
+protocol_data = [
+    url for url in DATASET["8. Ссылки URL"]
+    if protocol_pattern.match(url)
+]
+
+protocol_data.append(ADDITIONAL_DATASET[2])
+
+protocol_total = sum(
+    1 for url in protocol_data
+    if protocol_pattern.match(url)
+)
+
+print(f"Доп. 2: {protocol_total} совпадений")
